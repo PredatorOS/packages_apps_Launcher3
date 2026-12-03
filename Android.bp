@@ -539,7 +539,7 @@ android_library {
     static_libs: [
         "SystemUI-statsd",
         // DeX's dock and Launchpad
-        "PenguinDexLauncher",
+        "PredatorDexLauncher",
         "QuickstepResLib",
         "androidx.room_room-runtime",
         "androidx.room_room-ktx",

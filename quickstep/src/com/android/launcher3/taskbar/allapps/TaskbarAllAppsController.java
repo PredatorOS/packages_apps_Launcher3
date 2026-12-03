@@ -42,7 +42,7 @@ import com.android.launcher3.taskbar.overlay.TaskbarOverlayContext;
 import com.android.launcher3.util.PackageUserKey;
 import com.android.launcher3.views.BaseDragLayer;
 
-import com.penguin.dex.launcher.DexFeatures;
+import com.predator.dex.launcher.DexFeatures;
 
 import java.util.Collections;
 import java.util.List;
@@ -154,7 +154,7 @@ public final class TaskbarAllAppsController {
     }
 
     private void toggle(boolean showKeyboard) {
-        // A DeX desktop opens PenguinDex's Launchpad instead.
+        // A DeX desktop opens PredatorDex's Launchpad instead.
         TaskbarActivityContext taskbar = mControllers.taskbarActivityContext;
         if (taskbar.isDexDesktop() && DexFeatures.launchpad(taskbar)) {
             if (mDexLaunchpad != null && mDexLaunchpad.isOpen()) {

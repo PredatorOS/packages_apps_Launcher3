@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
      iOS-style "Search on Home screen" pill shown in the dock's search slot.
-     Based on the PenguinOS Launcher3 search pill (SPDX-License-Identifier: Apache-2.0).
+     Based on the PredatorOS Launcher3 search pill (SPDX-License-Identifier: Apache-2.0).
 -->
 <TextView xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/home_search_pill"

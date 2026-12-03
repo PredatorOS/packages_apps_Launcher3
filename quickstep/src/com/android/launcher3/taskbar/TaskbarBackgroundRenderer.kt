@@ -35,7 +35,7 @@ import com.android.launcher3.taskbar.TaskbarPinningController.Companion.PINNING_
 import com.android.launcher3.taskbar.TaskbarPinningController.Companion.PINNING_TRANSIENT
 import com.android.launcher3.taskbar.Utilities.getShapedTaskbarRadius
 import com.android.launcher3.util.SettingsCache
-import com.penguin.dex.launcher.DexDock
+import com.predator.dex.launcher.DexDock
 import kotlin.math.min
 
 /** Helps draw the taskbar background, made up of a rectangle plus two inverted rounded corners. */

@@ -13,15 +13,15 @@ import com.android.launcher3.Insettable;
 import com.android.launcher3.model.data.AppInfo;
 import com.android.launcher3.taskbar.overlay.TaskbarOverlayContext;
 import com.android.launcher3.views.BaseDragLayer;
-import com.penguin.dex.launcher.Launchpad;
-import com.penguin.dex.launcher.LaunchpadApp;
+import com.predator.dex.launcher.Launchpad;
+import com.predator.dex.launcher.LaunchpadApp;
 
 import java.util.ArrayList;
 import java.util.List;
 
 import kotlin.Unit;
 
-/** Hosts PenguinDex's Launchpad, a DeX desktop's app drawer, in the taskbar's overlay window. */
+/** Hosts PredatorDex's Launchpad, a DeX desktop's app drawer, in the taskbar's overlay window. */
 public class DexLaunchpadView extends AbstractFloatingView implements Insettable {
 
     private final TaskbarOverlayContext mContext;
