@@ -2411,36 +2411,50 @@ public abstract class RecentsView<
      */
     private void applyTilt(int scroll) {
         boolean tilt = mOverviewStateEnabled
+                && !mOverviewGridEnabled
                 && getPagedOrientationHandler().isLayoutNaturalToLauncher()
                 && TaskChangerView.isTiltStack(getContext());
         float centre = scroll + getWidth() / 2f;
         float density = getResources().getDisplayMetrics().density;
         for (TaskView taskView : getTaskViews()) {
             if (!tilt) {
-                if (taskView.getRotationY() != 0f || taskView.getTiltTranslationX() != 0f) {
+                if (taskView.getRotationY() != 0f
+                        || taskView.getTiltTranslationX() != 0f
+                        || taskView.getTiltScale() != 1f
+                        || taskView.getTranslationZ() != 0f) {
                     taskView.setRotationY(0f);
                     taskView.setTiltTranslationX(0f);
+                    taskView.setTiltScale(1f);
                     taskView.setTranslationZ(0f);
                     taskView.resetPivot();
                 }
                 continue;
             }
             float width = Math.max(1, taskView.getWidth());
+            float step = Math.max(1f, width + mPageSpacing);
             // Where the card would sit without the tilt's own pull
             float x = taskView.getLeft() + taskView.getTranslationX()
                     - taskView.getTiltTranslationX();
-            float offset = (x + width / 2f - centre) / width;
+            float offset = (x + width / 2f - centre) / step;
             float distance = Math.abs(offset);
             float sign = Math.signum(offset);
-            // The first card either side tucks in a little behind the centre one, the rest
-            // gather behind it
-            float pull = Math.min(distance, 1f) * 0.36f + Math.max(distance - 1f, 0f) * 0.82f;
-            taskView.setCameraDistance(2400 * density);
-            taskView.setPivotX(sign > 0 ? 0 : width);
+            // Cubic pull keeps adjacent cards separated at the mid-swipe Z-swap (distance = 0.5)
+            // while tucking settled side cards cleanly behind the centre card.
+            float pull = distance <= 1f
+                    ? 0.22f * distance * distance * distance
+                    : 0.22f + 0.34f * Math.min(distance - 1f, 2f);
+            // Shrink recessed cards monotonically so their inner edges never poke above or below
+            // the card in front of them.
+            float scale = Math.max(0.66f,
+                    1f - 0.14f * Math.min(distance, 1f) - 0.10f * Math.max(distance - 1f, 0f));
+            taskView.setCameraDistance(4800f * density);
+            taskView.setPivotX(width / 2f);
+            taskView.setPivotY(taskView.getHeight() / 2f);
             // The outer edge recedes, as the side cards turn away from the viewer
             taskView.setRotationY(sign * Math.min(distance, 1f) * TaskChangerView.TILT_DEGREES);
-            taskView.setTiltTranslationX(-sign * pull * width);
-            taskView.setTranslationZ(-distance * density);
+            taskView.setTiltScale(scale);
+            taskView.setTiltTranslationX(-sign * pull * step);
+            taskView.setTranslationZ(Math.max(0f, 32f - distance * 4f) * density);
         }
     }
 
@@ -2449,6 +2463,7 @@ public abstract class RecentsView<
         for (TaskView taskView : getTaskViews()) {
             taskView.setRotationY(0f);
             taskView.setTiltTranslationX(0f);
+            taskView.setTiltScale(1f);
             taskView.setTranslationZ(0f);
             taskView.resetPivot();
         }

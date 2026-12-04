@@ -72,6 +72,12 @@ constructor(
                 false
             }
 
+            // Do not intercept touches when an overlay task changer hides the carousel.
+            recentsView.isContentForcedHidden -> {
+                debugLog(TAG, "Not intercepting touch, recents content forced hidden.")
+                false
+            }
+
             !recentsView.shouldSwipeDownLaunchTaskView(taskBeingDragged) -> {
                 // Already logged in RecentsViewUtils.
                 false

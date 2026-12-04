@@ -129,6 +129,12 @@ class TaskViewDismissTouchController<CONTAINER, T : BaseState<T>>(
                 false
             }
 
+            // Do not intercept touches when an overlay task changer hides the carousel.
+            recentsView.isContentForcedHidden -> {
+                debugLog(TAG, "Not intercepting touch, recents content forced hidden.")
+                false
+            }
+
             !recentsView.stateManager.state.isTaskViewInteractive -> {
                 debugLog(TAG, "Not intercepting touch, recents not interactive.")
                 false

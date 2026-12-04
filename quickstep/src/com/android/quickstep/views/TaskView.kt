@@ -469,6 +469,13 @@ constructor(
             applyTranslationX()
         }
 
+    /** Scales recessed side cards down in the tilt stack so they stay behind the centre card. */
+    var tiltScale = 1f
+        set(value) {
+            field = value
+            applyScale()
+        }
+
     var nonGridTranslationX = 0f
         set(value) {
             field = value
@@ -1787,6 +1794,7 @@ constructor(
             persistentScale *
                 dismissScale *
                 animateToIconScale *
+                tiltScale *
                 Utilities.mapRange(modalness, 1f, modalScale)
         scaleX = scale
         scaleY = scale
@@ -1859,6 +1867,8 @@ constructor(
 
     fun resetPersistentViewTransforms() {
         nonGridTranslationX = 0f
+        tiltTranslationX = 0f
+        tiltScale = 1f
         gridTranslationX = 0f
         gridTranslationY = 0f
         boxTranslationY = 0f

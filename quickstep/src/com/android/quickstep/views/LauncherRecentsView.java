@@ -220,6 +220,13 @@ public class LauncherRecentsView extends RecentsView<QuickstepLauncher, Launcher
                     snapToPage(index + 1);
                 }
             }
+            if (TaskChangerView.isTiltStack(mContainer) && !mQuickSwitching
+                    && mEnableDrawingLiveTile) {
+                // Settle the live window into a screenshot so 3D tilt, scale, and Z-order apply
+                // to the running card too instead of bleeding through flat.
+                switchToScreenshot(() -> finishRecentsAnimation(
+                        true /* toHome */, false /* shouldPip */, null /* onFinishComplete */));
+            }
             updateCurveProperties();
             TaskChangerView taskChanger = getTaskChanger();
             if (taskChanger != null && !mQuickSwitching) taskChanger.show(this, true /* settled */);

@@ -185,6 +185,7 @@ class TaskChangerView @JvmOverloads constructor(
         }
         // Hidden from the very start, before the tasks even load, so it never shows first
         recents.setContentForcedHidden(overlay)
+        isClickable = overlay
 
         val next =
             recents.taskViews
@@ -265,6 +266,7 @@ class TaskChangerView @JvmOverloads constructor(
 
     /** Takes the overlay down and gives the carousel back. */
     fun hide() {
+        isClickable = false
         recentsView?.setContentForcedHidden(false)
         if (!shown) return
         shown = false
@@ -481,7 +483,10 @@ class TaskChangerView @JvmOverloads constructor(
             }
 
         private fun gridItem(parent: ViewGroup): ViewGroup {
-            val width = (parent.width - parent.paddingLeft - parent.paddingRight) / 3 - dp(12)
+            val parentWidth = parent.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+            val width =
+                ((parentWidth - parent.paddingLeft - parent.paddingRight) / 3 - dp(12))
+                    .coerceAtLeast(dp(48))
             return LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
@@ -510,7 +515,8 @@ class TaskChangerView @JvmOverloads constructor(
         }
 
         private fun verticalItem(parent: ViewGroup): ViewGroup {
-            val width = (parent.width * 0.46f).toInt()
+            val parentWidth = parent.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+            val width = (parentWidth * 0.46f).toInt().coerceAtLeast(dp(72))
             return LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -546,8 +552,11 @@ class TaskChangerView @JvmOverloads constructor(
             }
 
         private fun miniItem(parent: ViewGroup): ViewGroup {
-            val rowHeight = parent.height - parent.paddingTop - parent.paddingBottom
-            val width = min((rowHeight / screenAspect).toInt(), parent.width / 3)
+            val parentWidth = parent.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+            val parentHeight =
+                parent.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
+            val rowHeight = (parentHeight - parent.paddingTop - parent.paddingBottom).coerceAtLeast(dp(96))
+            val width = min((rowHeight / screenAspect).toInt(), parentWidth / 3).coerceAtLeast(dp(60))
             return LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
@@ -558,17 +567,20 @@ class TaskChangerView @JvmOverloads constructor(
                         RecyclerView.LayoutParams.MATCH_PARENT,
                     )
                 addView(icon(26).apply { (layoutParams as LinearLayout.LayoutParams).bottomMargin = dp(6) })
-                addView(thumb(width - dp(12)))
+                addView(thumb((width - dp(12)).coerceAtLeast(dp(48))))
             }
         }
     }
 
-    /** Swipes a task away: sideways in the lists, upwards in the grid and the mini row. */
+    /**
+     * Swipes a task away orthogonal to the scroll axis: sideways in the vertical grid and lists,
+     * and upwards in the horizontal mini row.
+     */
     private inner class Dismisser : ItemTouchHelper.Callback() {
         override fun getMovementFlags(rv: RecyclerView, vh: RecyclerView.ViewHolder): Int {
             val swipe =
                 when (layout) {
-                    LAYOUT_GRID, LAYOUT_MINI -> ItemTouchHelper.UP
+                    LAYOUT_MINI -> ItemTouchHelper.UP
                     else -> ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT
                 }
             return makeMovementFlags(0, swipe)
@@ -599,7 +611,7 @@ class TaskChangerView @JvmOverloads constructor(
         private const val ENTER_RISE_DP = 28
 
         /** How far, in degrees, a card one page from the centre tilts in the tilt stack. */
-        const val TILT_DEGREES = 28f
+        const val TILT_DEGREES = 22f
 
         @JvmStatic
         fun isTiltStack(context: Context) =
