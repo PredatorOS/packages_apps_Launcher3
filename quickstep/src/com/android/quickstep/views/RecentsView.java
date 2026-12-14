@@ -2417,17 +2417,11 @@ public abstract class RecentsView<
         float centre = scroll + getWidth() / 2f;
         float density = getResources().getDisplayMetrics().density;
         for (TaskView taskView : getTaskViews()) {
-            if (!tilt) {
-                if (taskView.getRotationY() != 0f
-                        || taskView.getTiltTranslationX() != 0f
-                        || taskView.getTiltScale() != 1f
-                        || taskView.getTranslationZ() != 0f) {
-                    taskView.setRotationY(0f);
-                    taskView.setTiltTranslationX(0f);
-                    taskView.setTiltScale(1f);
-                    taskView.setTranslationZ(0f);
-                    taskView.resetPivot();
-                }
+            boolean isLiveTile = taskView.isRunningTask()
+                    && !mRunningTaskShowScreenshot
+                    && mRemoteTargetHandles != null;
+            if (!tilt || isLiveTile) {
+                clearTaskTilt(taskView);
                 continue;
             }
             float width = Math.max(1, taskView.getWidth());
@@ -2455,6 +2449,19 @@ public abstract class RecentsView<
             taskView.setTiltScale(scale);
             taskView.setTiltTranslationX(-sign * pull * step);
             taskView.setTranslationZ(Math.max(0f, 32f - distance * 4f) * density);
+        }
+    }
+
+    private static void clearTaskTilt(TaskView taskView) {
+        if (taskView.getRotationY() != 0f
+                || taskView.getTiltTranslationX() != 0f
+                || taskView.getTiltScale() != 1f
+                || taskView.getTranslationZ() != 0f) {
+            taskView.setRotationY(0f);
+            taskView.setTiltTranslationX(0f);
+            taskView.setTiltScale(1f);
+            taskView.setTranslationZ(0f);
+            taskView.resetPivot();
         }
     }
 
@@ -4769,10 +4776,19 @@ public abstract class RecentsView<
         if (zoomInTaskView) {
             anim.play(ObjectAnimator.ofFloat(this, RECENTS_SCALE_PROPERTY, toScale));
             anim.play(ObjectAnimator.ofFloat(this, FULLSCREEN_PROGRESS, 1));
+            if (taskView.getRotationY() != 0f) {
+                anim.play(ObjectAnimator.ofFloat(taskView, View.ROTATION_Y, 0f));
+            }
+            if (taskView.getTiltScale() != 1f) {
+                anim.play(ObjectAnimator.ofFloat(taskView, TaskView.TILT_SCALE, 1f));
+            }
+            if (taskView.getTiltTranslationX() != 0f) {
+                anim.play(ObjectAnimator.ofFloat(taskView, TaskView.TILT_TRANSLATION_X, 0f));
+            }
             anim.addListener(new AnimatorListenerAdapter() {
                 @Override
                 public void onAnimationStart(@NonNull Animator animation) {
-                    taskView.getThumbnailBounds(mTempRect, /*relativeToDragLayer=*/true);
+                    taskView.getUntiltThumbnailBounds(mTempRect, /*relativeToDragLayer=*/true);
                     getTaskDimension(mContainer.getDeviceProfile(), mTempPointF);
                     Rect fullscreenBounds = new Rect(0, 0, (int) mTempPointF.x,
                             (int) mTempPointF.y);
@@ -4805,11 +4821,17 @@ public abstract class RecentsView<
                 }
             });
         } else if (!showAsGrid) {
-            // We are launching an adjacent task, so parallax the center and other adjacent task.
+            // We are launching an adjacent task, so parallax the center and other adjacent task
+            // away from the launching side.
             float displacementX = taskView.getWidth() * (toScale - 1f);
-            float primaryTranslation = mIsRtl ? -displacementX : displacementX;
-            anim.play(ObjectAnimator.ofFloat(getPageAt(centerTaskIndex),
-                    getPagedOrientationHandler().getPrimaryViewTranslate(), primaryTranslation));
+            float dir = taskIndex < centerTaskIndex ? -1f : 1f;
+            float primaryTranslation = (mIsRtl ? -displacementX : displacementX) * dir;
+            View centerPage = getPageAt(centerTaskIndex);
+            if (centerPage != null) {
+                anim.play(ObjectAnimator.ofFloat(centerPage,
+                        getPagedOrientationHandler().getPrimaryViewTranslate(),
+                        primaryTranslation));
+            }
             int runningTaskIndex = getRunningTaskIndex();
             if (runningTaskIndex != -1 && runningTaskIndex != taskIndex
                     && getRemoteTargetHandles() != null) {
@@ -5182,6 +5204,9 @@ public abstract class RecentsView<
         mRecentsAnimationController = null;
         mSplitSelectStateController.setRecentsAnimationRunning(false);
         mBlurUtils.setDrawLiveTileBelowRecents(false);
+        if (mOverviewStateEnabled) {
+            updateCurveProperties();
+        }
     }
 
     public void setDisallowScrollToClearAll(boolean disallowScrollToClearAll) {

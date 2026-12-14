@@ -24,8 +24,10 @@ import static com.android.app.animation.Interpolators.LINEAR;
 import static com.android.app.animation.Interpolators.TOUCH_RESPONSE;
 import static com.android.app.animation.Interpolators.clampToProgress;
 import static com.android.launcher3.LauncherAnimUtils.VIEW_ALPHA;
+import static com.android.launcher3.LauncherAnimUtils.VIEW_ROTATION_Y;
 import static com.android.launcher3.LauncherAnimUtils.VIEW_TRANSLATE_X;
 import static com.android.launcher3.LauncherAnimUtils.VIEW_TRANSLATE_Y;
+import static com.android.launcher3.LauncherAnimUtils.VIEW_TRANSLATE_Z;
 import static com.android.launcher3.LauncherState.NORMAL;
 import static com.android.launcher3.QuickstepTransitionManager.ANIMATION_DELAY_NAV_FADE_IN;
 import static com.android.launcher3.QuickstepTransitionManager.ANIMATION_NAV_FADE_IN_DURATION;
@@ -273,19 +275,71 @@ public final class TaskViewUtils {
 
         RemoteTargetHandle[] topMostSimulators = null;
 
+        final float startRotationY = taskView.getRotationY();
+        final float startTiltScale = taskView.getTiltScale();
+        final float startTiltTranslationX = taskView.getTiltTranslationX();
+        final boolean hasTilt = !taskView.isRunningTask()
+                && (startRotationY != 0f || startTiltScale != 1f || startTiltTranslationX != 0f);
+        if (!skipViewChanges && hasTilt) {
+            recentsView.forceFinishScroller();
+        }
+
         // TVSs already initialized from the running task, no need to re-init
         if (!taskView.isRunningTask()) {
             initTaskViewSimulatorsForRemoteTargetHandles(
                     Arrays.asList(remoteTargetHandles), dp, recentsView, taskView, out);
         }
 
+        final PointF untiltPivot = new PointF();
+        final PointF tiltStartOffset = new PointF();
+        boolean validTiltBounds = false;
+        if (hasTilt) {
+            Rect untiltBounds = new Rect();
+            Rect visualBounds = new Rect();
+            taskView.getUntiltThumbnailBounds(untiltBounds, /*relativeToDragLayer=*/ true);
+            taskView.getTilt2dThumbnailBounds(visualBounds, /*relativeToDragLayer=*/ true);
+            getTaskDimension(container.getDeviceProfile(), TEMP_TASK_DIMENSION);
+            TEMP_FULLSCREEN_BOUNDS.set(0, 0, (int) TEMP_TASK_DIMENSION.x,
+                    (int) TEMP_TASK_DIMENSION.y);
+            if (!untiltBounds.isEmpty() && !visualBounds.isEmpty()
+                    && untiltBounds.width() < TEMP_FULLSCREEN_BOUNDS.width()
+                    && untiltBounds.height() < TEMP_FULLSCREEN_BOUNDS.height()) {
+                Utilities.getPivotsForScalingRectToRect(untiltBounds, TEMP_FULLSCREEN_BOUNDS,
+                        untiltPivot);
+                float startLeft =
+                        untiltPivot.x + startTiltScale * (untiltBounds.left - untiltPivot.x);
+                float startTop =
+                        untiltPivot.y + startTiltScale * (untiltBounds.top - untiltPivot.y);
+                tiltStartOffset.set(visualBounds.left - startLeft, visualBounds.top - startTop);
+                validTiltBounds = Float.isFinite(untiltPivot.x) && Float.isFinite(untiltPivot.y)
+                        && Float.isFinite(tiltStartOffset.x) && Float.isFinite(tiltStartOffset.y);
+            }
+        }
+        final boolean applyTiltStart = validTiltBounds;
+
         for (RemoteTargetHandle targetHandle : remoteTargetHandles) {
             TaskViewSimulator tvsLocal = targetHandle.getTaskViewSimulator();
             out.setFloat(tvsLocal.fullScreenProgress,
                     AnimatedFloat.VALUE, 1, launchInterpolator);
-            out.setFloat(tvsLocal.recentsViewScale,
-                    AnimatedFloat.VALUE, tvsLocal.getFullScreenScale(),
-                    launchInterpolator);
+            if (applyTiltStart) {
+                tvsLocal.setPivotOverride(new PointF(untiltPivot));
+                tvsLocal.recentsViewScale.value = startTiltScale;
+                tvsLocal.recentsViewPrimaryTranslation.value = tiltStartOffset.x;
+                tvsLocal.recentsViewSecondaryTranslation.value = tiltStartOffset.y;
+                out.addFloat(tvsLocal.recentsViewScale,
+                        AnimatedFloat.VALUE, startTiltScale, tvsLocal.getFullScreenScale(),
+                        launchInterpolator);
+                out.addFloat(tvsLocal.recentsViewPrimaryTranslation,
+                        AnimatedFloat.VALUE, tiltStartOffset.x, 0f,
+                        launchInterpolator);
+                out.addFloat(tvsLocal.recentsViewSecondaryTranslation,
+                        AnimatedFloat.VALUE, tiltStartOffset.y, 0f,
+                        launchInterpolator);
+            } else {
+                out.setFloat(tvsLocal.recentsViewScale,
+                        AnimatedFloat.VALUE, tvsLocal.getFullScreenScale(),
+                        launchInterpolator);
+            }
 
             out.addListener(new AnimatorListenerAdapter() {
                 @Override
@@ -297,15 +351,19 @@ public final class TaskViewUtils {
                     }
                     applier.scheduleApply(showTransaction);
 
-                    taskView.getThumbnailBounds(TEMP_THUMBNAIL_BOUNDS, /*relativeToDragLayer=*/
-                            true);
-                    getTaskDimension(container.getDeviceProfile(),
-                            TEMP_TASK_DIMENSION);
-                    TEMP_FULLSCREEN_BOUNDS.set(0, 0, (int) TEMP_TASK_DIMENSION.x,
-                            (int) TEMP_TASK_DIMENSION.y);
-                    Utilities.getPivotsForScalingRectToRect(TEMP_THUMBNAIL_BOUNDS,
-                            TEMP_FULLSCREEN_BOUNDS, TEMP_PIVOT);
-                    tvsLocal.setPivotOverride(TEMP_PIVOT);
+                    if (applyTiltStart) {
+                        tvsLocal.setPivotOverride(new PointF(untiltPivot));
+                    } else {
+                        taskView.getUntiltThumbnailBounds(TEMP_THUMBNAIL_BOUNDS,
+                                /*relativeToDragLayer=*/ true);
+                        getTaskDimension(container.getDeviceProfile(),
+                                TEMP_TASK_DIMENSION);
+                        TEMP_FULLSCREEN_BOUNDS.set(0, 0, (int) TEMP_TASK_DIMENSION.x,
+                                (int) TEMP_TASK_DIMENSION.y);
+                        Utilities.getPivotsForScalingRectToRect(TEMP_THUMBNAIL_BOUNDS,
+                                TEMP_FULLSCREEN_BOUNDS, TEMP_PIVOT);
+                        tvsLocal.setPivotOverride(TEMP_PIVOT);
+                    }
                 }
             });
             out.addOnFrameCallback(() -> {
@@ -359,6 +417,18 @@ public final class TaskViewUtils {
                 && taskIndex != recentsView.getCurrentPage();
         if (!skipViewChanges && parallaxCenterAndAdjacentTask && topMostSimulators != null) {
             out.addFloat(taskView, VIEW_ALPHA, 1, 0, clampToProgress(LINEAR, 0.2f, 0.4f));
+            if (hasTilt) {
+                if (startRotationY != 0f) {
+                    out.addFloat(taskView, VIEW_ROTATION_Y, startRotationY, 0f,
+                            clampToProgress(launchInterpolator, 0f, 0.35f));
+                }
+                float density = taskView.getResources().getDisplayMetrics().density;
+                float targetZ = 40f * density;
+                if (taskView.getTranslationZ() < targetZ) {
+                    out.addFloat(taskView, VIEW_TRANSLATE_Z, taskView.getTranslationZ(),
+                            targetZ, clampToProgress(LINEAR, 0f, 0.15f));
+                }
+            }
 
             RemoteTargetHandle[] simulatorCopies = topMostSimulators;
             for (RemoteTargetHandle handle : simulatorCopies) {
@@ -386,32 +456,42 @@ public final class TaskViewUtils {
 
             Matrix[] mt = new Matrix[matrixSize];
             Matrix[] mti = new Matrix[matrixSize];
-            for (int i = 0; i < matrixSize; i++) {
-                View ttv = thumbnails[i];
-                RectF localBounds = new RectF(0, 0,  ttv.getWidth(), ttv.getHeight());
-                float[] tvBoundsMapped = new float[]{0, 0,  ttv.getWidth(), ttv.getHeight()};
-                getDescendantCoordRelativeToAncestor(ttv, ttv.getRootView(), tvBoundsMapped, false);
-                RectF localBoundsInRoot = new RectF(
-                        tvBoundsMapped[0], tvBoundsMapped[1],
-                        tvBoundsMapped[2], tvBoundsMapped[3]);
-                Matrix localMt = new Matrix();
-                localMt.setRectToRect(localBounds, localBoundsInRoot, ScaleToFit.FILL);
-                mt[i] = localMt;
+            if (startRotationY != 0f) {
+                taskView.setRotationY(0f);
+            }
+            try {
+                for (int i = 0; i < matrixSize; i++) {
+                    View ttv = thumbnails[i];
+                    RectF localBounds = new RectF(0, 0,  ttv.getWidth(), ttv.getHeight());
+                    float[] tvBoundsMapped = new float[]{0, 0,  ttv.getWidth(), ttv.getHeight()};
+                    getDescendantCoordRelativeToAncestor(ttv, ttv.getRootView(), tvBoundsMapped,
+                            false);
+                    RectF localBoundsInRoot = new RectF(
+                            tvBoundsMapped[0], tvBoundsMapped[1],
+                            tvBoundsMapped[2], tvBoundsMapped[3]);
+                    Matrix localMt = new Matrix();
+                    localMt.setRectToRect(localBounds, localBoundsInRoot, ScaleToFit.FILL);
+                    mt[i] = localMt;
 
-                Matrix localMti = new Matrix();
-                localMt.invert(localMti);
-                mti[i] = localMti;
+                    Matrix localMti = new Matrix();
+                    localMt.invert(localMti);
+                    mti[i] = localMti;
 
-                // Translations for child thumbnails also get scaled as the parent taskView scales
-                // Add inverse scaling to keep translations the same
-                float translationY = ttv.getTranslationY();
-                float translationX = ttv.getTranslationX();
-                float fullScreenScale =
-                        topMostSimulators[i].getTaskViewSimulator().getFullScreenScale();
-                out.addFloat(ttv, VIEW_TRANSLATE_Y, translationY,
-                        translationY / fullScreenScale, launchInterpolator);
-                out.addFloat(ttv, VIEW_TRANSLATE_X, translationX,
-                         translationX / fullScreenScale, launchInterpolator);
+                    // Translations for child thumbnails also get scaled as the parent taskView
+                    // scales. Add inverse scaling to keep translations the same.
+                    float translationY = ttv.getTranslationY();
+                    float translationX = ttv.getTranslationX();
+                    float fullScreenScale =
+                            topMostSimulators[i].getTaskViewSimulator().getFullScreenScale();
+                    out.addFloat(ttv, VIEW_TRANSLATE_Y, translationY,
+                            translationY / fullScreenScale, launchInterpolator);
+                    out.addFloat(ttv, VIEW_TRANSLATE_X, translationX,
+                            translationX / fullScreenScale, launchInterpolator);
+                }
+            } finally {
+                if (startRotationY != 0f) {
+                    taskView.setRotationY(startRotationY);
+                }
             }
 
             Matrix[] k0i = new Matrix[matrixSize];
@@ -436,6 +516,9 @@ public final class TaskViewUtils {
                 public void onAnimationEnd(Animator animation) {
                     for (View ttv : thumbnails) {
                         ttv.setAnimationMatrix(null);
+                    }
+                    if (hasTilt) {
+                        recentsView.updateCurveProperties();
                     }
                 }
             });

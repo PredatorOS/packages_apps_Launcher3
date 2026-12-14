@@ -1262,6 +1262,51 @@ constructor(
         }
     }
 
+    /**
+     * Returns the thumbnail's bounds without Tilt Stack transforms (`rotationY`, `tiltScale`,
+     * `tiltTranslationX`) so launch pivots match [TaskViewSimulator]'s un-tilted task geometry.
+     */
+    @JvmOverloads
+    fun getUntiltThumbnailBounds(bounds: Rect, relativeToDragLayer: Boolean = false) {
+        val savedRotationY = rotationY
+        val savedTiltScale = tiltScale
+        val savedTiltTranslationX = tiltTranslationX
+        val hasTilt = savedRotationY != 0f || savedTiltScale != 1f || savedTiltTranslationX != 0f
+        if (hasTilt) {
+            rotationY = 0f
+            tiltScale = 1f
+            tiltTranslationX = 0f
+        }
+        try {
+            getThumbnailBounds(bounds, relativeToDragLayer)
+        } finally {
+            if (hasTilt) {
+                rotationY = savedRotationY
+                tiltScale = savedTiltScale
+                tiltTranslationX = savedTiltTranslationX
+            }
+        }
+    }
+
+    /**
+     * Returns the thumbnail's 2D bounds keeping `tiltScale` and `tiltTranslationX` while ignoring
+     * 3D `rotationY` foreshortening, matching the visual card center and scale at launch start.
+     */
+    @JvmOverloads
+    fun getTilt2dThumbnailBounds(bounds: Rect, relativeToDragLayer: Boolean = false) {
+        val savedRotationY = rotationY
+        if (savedRotationY != 0f) {
+            rotationY = 0f
+        }
+        try {
+            getThumbnailBounds(bounds, relativeToDragLayer)
+        } finally {
+            if (savedRotationY != 0f) {
+                rotationY = savedRotationY
+            }
+        }
+    }
+
     protected open fun setIconState(container: TaskContainer, state: TaskData?) =
         traceSection("TaskView.setIconState") {
             if (state is TaskData.Data) {
@@ -1867,6 +1912,7 @@ constructor(
 
     fun resetPersistentViewTransforms() {
         nonGridTranslationX = 0f
+        rotationY = 0f
         tiltTranslationX = 0f
         tiltScale = 1f
         gridTranslationX = 0f
@@ -1998,5 +2044,10 @@ constructor(
         val DISMISS_SCALE: FloatProperty<TaskView> = KFloatProperty(TaskView::dismissScale)
 
         @JvmField val SPLIT_ALPHA: FloatProperty<TaskView> = KFloatProperty(TaskView::splitAlpha)
+
+        @JvmField val TILT_SCALE: FloatProperty<TaskView> = KFloatProperty(TaskView::tiltScale)
+
+        @JvmField
+        val TILT_TRANSLATION_X: FloatProperty<TaskView> = KFloatProperty(TaskView::tiltTranslationX)
     }
 }

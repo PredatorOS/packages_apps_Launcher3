@@ -67,6 +67,7 @@ public class LauncherRecentsView extends RecentsView<QuickstepLauncher, Launcher
         implements StateListener<LauncherState> {
 
     private boolean mQuickSwitching;
+    private boolean mSettlingLiveTileForTilt;
 
     public LauncherRecentsView(Context context) {
         this(context, null);
@@ -142,6 +143,7 @@ public class LauncherRecentsView extends RecentsView<QuickstepLauncher, Launcher
 
     @Override
     public void reset() {
+        mSettlingLiveTileForTilt = false;
         super.reset();
 
         int recentsActivityRotation = getPagedViewOrientedState().getRecentsActivityRotation();
@@ -220,17 +222,27 @@ public class LauncherRecentsView extends RecentsView<QuickstepLauncher, Launcher
                     snapToPage(index + 1);
                 }
             }
-            if (TaskChangerView.isTiltStack(mContainer) && !mQuickSwitching
-                    && mEnableDrawingLiveTile) {
-                // Settle the live window into a screenshot so 3D tilt, scale, and Z-order apply
-                // to the running card too instead of bleeding through flat.
-                switchToScreenshot(() -> finishRecentsAnimation(
-                        true /* toHome */, false /* shouldPip */, null /* onFinishComplete */));
-            }
+            settleLiveTileForTiltStack();
             updateCurveProperties();
             TaskChangerView taskChanger = getTaskChanger();
             if (taskChanger != null && !mQuickSwitching) taskChanger.show(this, true /* settled */);
         }
+    }
+
+    private void settleLiveTileForTiltStack() {
+        if (mSettlingLiveTileForTilt || mQuickSwitching || !mEnableDrawingLiveTile
+                || mRecentsAnimationController == null
+                || showAsGrid()
+                || !getPagedOrientationHandler().isLayoutNaturalToLauncher()
+                || !TaskChangerView.isTiltStack(mContainer)) {
+            return;
+        }
+        mSettlingLiveTileForTilt = true;
+        // Settle the live window into a screenshot so 3D tilt, scale, and Z-order apply
+        // to the running card too instead of bleeding through flat.
+        switchToScreenshot(() -> finishRecentsAnimation(
+                true /* toHome */, false /* shouldPip */,
+                () -> mSettlingLiveTileForTilt = false));
     }
 
     @Override
@@ -330,6 +342,7 @@ public class LauncherRecentsView extends RecentsView<QuickstepLauncher, Launcher
 
     @Override
     public void onGestureAnimationStart(GroupedTaskInfo groupedTaskInfo) {
+        mSettlingLiveTileForTilt = false;
         super.onGestureAnimationStart(groupedTaskInfo);
         TaskChangerView taskChanger = getTaskChanger();
         if (taskChanger != null && !mQuickSwitching) taskChanger.show(this, false /* settled */);
@@ -350,6 +363,9 @@ public class LauncherRecentsView extends RecentsView<QuickstepLauncher, Launcher
         }
         super.onGestureAnimationEnd();
         mQuickSwitching = false;
+        if (endTarget == GestureState.GestureEndTarget.RECENTS) {
+            settleLiveTileForTiltStack();
+        }
         if (endTarget != GestureState.GestureEndTarget.RECENTS
                 && endTarget != GestureState.GestureEndTarget.HOME) {
             TaskChangerView taskChanger = getTaskChanger();
@@ -360,5 +376,11 @@ public class LauncherRecentsView extends RecentsView<QuickstepLauncher, Launcher
                     /* transition */ null, /* taskIdToReorderToFront */ null,
                     DesktopModeTransitionSource.RECENTS);
         }
+    }
+
+    @Override
+    public void onRecentsAnimationComplete() {
+        mSettlingLiveTileForTilt = false;
+        super.onRecentsAnimationComplete();
     }
 }

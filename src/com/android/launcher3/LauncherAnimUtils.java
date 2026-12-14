@@ -191,6 +191,7 @@ public class LauncherAnimUtils {
     public static final FloatProperty<View> VIEW_TRANSLATE_X = convert(View.TRANSLATION_X);
     public static final FloatProperty<View> VIEW_TRANSLATE_Y = convert(View.TRANSLATION_Y);
     public static final FloatProperty<View> VIEW_TRANSLATE_Z = convert(View.TRANSLATION_Z);
+    public static final FloatProperty<View> VIEW_ROTATION_Y = convert(View.ROTATION_Y);
 
     public static final FloatProperty<View> VIEW_ALPHA = convert(View.ALPHA);
 
