@@ -476,6 +476,20 @@ constructor(
             applyScale()
         }
 
+    /** Orders cards front-to-back in the tilt stack without being wiped by resetViewTransforms. */
+    var tiltTranslationZ = 0f
+        set(value) {
+            field = value
+            applyTranslationZ()
+        }
+
+    /** Extra Z lift while a card is dragged for dismissal or launched from an adjacent slot. */
+    var dragTranslationZ = 0f
+        set(value) {
+            field = value
+            applyTranslationZ()
+        }
+
     var nonGridTranslationX = 0f
         set(value) {
             field = value
@@ -1868,6 +1882,10 @@ constructor(
                 animateToIconTranslationY
     }
 
+    private fun applyTranslationZ() {
+        translationZ = tiltTranslationZ + dragTranslationZ
+    }
+
     private fun onGridProgressChanged() {
         applyTranslationX()
         applyTranslationY()
@@ -1915,6 +1933,7 @@ constructor(
         rotationY = 0f
         tiltTranslationX = 0f
         tiltScale = 1f
+        tiltTranslationZ = 0f
         gridTranslationX = 0f
         gridTranslationY = 0f
         boxTranslationY = 0f
@@ -1944,7 +1963,7 @@ constructor(
             splitSelectTranslationY = 0f
         }
         dismissScale = 1f
-        translationZ = 0f
+        dragTranslationZ = 0f
         setIconVisibleForGesture(true)
         settledProgressDismiss = 1f
         setColorTint(0f, 0)
@@ -2049,5 +2068,8 @@ constructor(
 
         @JvmField
         val TILT_TRANSLATION_X: FloatProperty<TaskView> = KFloatProperty(TaskView::tiltTranslationX)
+
+        @JvmField
+        val DRAG_TRANSLATION_Z: FloatProperty<TaskView> = KFloatProperty(TaskView::dragTranslationZ)
     }
 }

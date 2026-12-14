@@ -229,12 +229,18 @@ public class LauncherRecentsView extends RecentsView<QuickstepLauncher, Launcher
         }
     }
 
+    @Override
+    protected boolean shouldKeepLiveTileAboveWhileSettling() {
+        return !mQuickSwitching
+                && mRecentsAnimationController != null
+                && !showAsGrid()
+                && getPagedOrientationHandler().isLayoutNaturalToLauncher()
+                && TaskChangerView.isTiltStack(mContainer);
+    }
+
     private void settleLiveTileForTiltStack() {
-        if (mSettlingLiveTileForTilt || mQuickSwitching || !mEnableDrawingLiveTile
-                || mRecentsAnimationController == null
-                || showAsGrid()
-                || !getPagedOrientationHandler().isLayoutNaturalToLauncher()
-                || !TaskChangerView.isTiltStack(mContainer)) {
+        if (mSettlingLiveTileForTilt || !mEnableDrawingLiveTile
+                || !shouldKeepLiveTileAboveWhileSettling()) {
             return;
         }
         mSettlingLiveTileForTilt = true;

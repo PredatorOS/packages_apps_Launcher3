@@ -27,7 +27,6 @@ import static com.android.launcher3.LauncherAnimUtils.VIEW_ALPHA;
 import static com.android.launcher3.LauncherAnimUtils.VIEW_ROTATION_Y;
 import static com.android.launcher3.LauncherAnimUtils.VIEW_TRANSLATE_X;
 import static com.android.launcher3.LauncherAnimUtils.VIEW_TRANSLATE_Y;
-import static com.android.launcher3.LauncherAnimUtils.VIEW_TRANSLATE_Z;
 import static com.android.launcher3.LauncherState.NORMAL;
 import static com.android.launcher3.QuickstepTransitionManager.ANIMATION_DELAY_NAV_FADE_IN;
 import static com.android.launcher3.QuickstepTransitionManager.ANIMATION_NAV_FADE_IN_DURATION;
@@ -424,9 +423,11 @@ public final class TaskViewUtils {
                 }
                 float density = taskView.getResources().getDisplayMetrics().density;
                 float targetZ = 40f * density;
-                if (taskView.getTranslationZ() < targetZ) {
-                    out.addFloat(taskView, VIEW_TRANSLATE_Z, taskView.getTranslationZ(),
-                            targetZ, clampToProgress(LINEAR, 0f, 0.15f));
+                float liftZ = targetZ - taskView.getTiltTranslationZ();
+                if (liftZ > 0f) {
+                    out.addFloat(taskView, TaskView.DRAG_TRANSLATION_Z,
+                            taskView.getDragTranslationZ(), liftZ,
+                            clampToProgress(LINEAR, 0f, 0.15f));
                 }
             }
 
@@ -518,6 +519,7 @@ public final class TaskViewUtils {
                         ttv.setAnimationMatrix(null);
                     }
                     if (hasTilt) {
+                        taskView.setDragTranslationZ(0f);
                         recentsView.updateCurveProperties();
                     }
                 }

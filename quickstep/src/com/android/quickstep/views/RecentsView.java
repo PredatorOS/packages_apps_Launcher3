@@ -2417,10 +2417,7 @@ public abstract class RecentsView<
         float centre = scroll + getWidth() / 2f;
         float density = getResources().getDisplayMetrics().density;
         for (TaskView taskView : getTaskViews()) {
-            boolean isLiveTile = taskView.isRunningTask()
-                    && !mRunningTaskShowScreenshot
-                    && mRemoteTargetHandles != null;
-            if (!tilt || isLiveTile) {
+            if (!tilt) {
                 clearTaskTilt(taskView);
                 continue;
             }
@@ -2432,6 +2429,25 @@ public abstract class RecentsView<
             float offset = (x + width / 2f - centre) / step;
             float distance = Math.abs(offset);
             float sign = Math.signum(offset);
+            float tiltZ = Math.max(0f, 32f - distance * 4f) * density;
+            boolean isLiveTile = taskView.isRunningTask()
+                    && !mRunningTaskShowScreenshot
+                    && mRemoteTargetHandles != null;
+            if (isLiveTile) {
+                // Keep live tile TaskView flat so its app chip never detaches from the flat live
+                // surface, while still setting its Z-order so its screenshot frame renders in
+                // front of side cards the moment switchToScreenshot() completes.
+                if (taskView.getRotationY() != 0f
+                        || taskView.getTiltTranslationX() != 0f
+                        || taskView.getTiltScale() != 1f) {
+                    taskView.setRotationY(0f);
+                    taskView.setTiltTranslationX(0f);
+                    taskView.setTiltScale(1f);
+                    taskView.resetPivot();
+                }
+                taskView.setTiltTranslationZ(tiltZ);
+                continue;
+            }
             // Cubic pull keeps adjacent cards separated at the mid-swipe Z-swap (distance = 0.5)
             // while tucking settled side cards cleanly behind the centre card.
             float pull = distance <= 1f
@@ -2448,7 +2464,7 @@ public abstract class RecentsView<
             taskView.setRotationY(sign * Math.min(distance, 1f) * TaskChangerView.TILT_DEGREES);
             taskView.setTiltScale(scale);
             taskView.setTiltTranslationX(-sign * pull * step);
-            taskView.setTranslationZ(Math.max(0f, 32f - distance * 4f) * density);
+            taskView.setTiltTranslationZ(tiltZ);
         }
     }
 
@@ -2456,11 +2472,11 @@ public abstract class RecentsView<
         if (taskView.getRotationY() != 0f
                 || taskView.getTiltTranslationX() != 0f
                 || taskView.getTiltScale() != 1f
-                || taskView.getTranslationZ() != 0f) {
+                || taskView.getTiltTranslationZ() != 0f) {
             taskView.setRotationY(0f);
             taskView.setTiltTranslationX(0f);
             taskView.setTiltScale(1f);
-            taskView.setTranslationZ(0f);
+            taskView.setTiltTranslationZ(0f);
             taskView.resetPivot();
         }
     }
@@ -2471,7 +2487,7 @@ public abstract class RecentsView<
             taskView.setRotationY(0f);
             taskView.setTiltTranslationX(0f);
             taskView.setTiltScale(1f);
-            taskView.setTranslationZ(0f);
+            taskView.setTiltTranslationZ(0f);
             taskView.resetPivot();
         }
     }
@@ -2843,7 +2859,9 @@ public abstract class RecentsView<
         setEnableDrawingLiveTile(mCurrentGestureEndTarget == GestureState.GestureEndTarget.RECENTS);
         Log.d(TAG, "onGestureAnimationEnd - mEnableDrawingLiveTile: " + mEnableDrawingLiveTile);
         if (mEnableDrawingLiveTile) {
-            mBlurUtils.setDrawLiveTileBelowRecents(true);
+            if (!shouldKeepLiveTileAboveWhileSettling()) {
+                mBlurUtils.setDrawLiveTileBelowRecents(true);
+            }
             redrawLiveTile();
         }
         setRunningTaskHidden(false);
@@ -2874,6 +2892,15 @@ public abstract class RecentsView<
         }
 
         mCurrentGestureEndTarget = null;
+    }
+
+    /**
+     * Returns true when the live tile is about to be settled into a static screenshot for Tilt
+     * Stack, so keeping it above Recents avoids a 1-2 frame flash of tucked side cards popping in
+     * front of it before the screenshot finishes drawing.
+     */
+    protected boolean shouldKeepLiveTileAboveWhileSettling() {
+        return false;
     }
 
     /**
